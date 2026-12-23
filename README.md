@@ -29,47 +29,56 @@ Comprehensive credit risk quantification system implementing the **Basel III reg
 ## Architecture
 
 ```mermaid
-flowchart LR
-    classDef data fill:#1d2a3a,stroke:#58a6ff,stroke-width:2px,color:#e6edf3
-    classDef model fill:#1f2a23,stroke:#3fb950,stroke-width:2px,color:#e6edf3
-    classDef val fill:#2a2520,stroke:#c9a227,stroke-width:2px,color:#e6edf3
-    classDef reg fill:#1a1a2e,stroke:#e94560,stroke-width:2px,color:#e6edf3
+flowchart TD
+    subgraph data ["Data Layer"]
+        d1["Synthetic Data Gen<br/>(500K+)"]
+        d2["Borrower Profiles"]
+        d3["Macro Indicators"]
+    end
 
-    D[Data Layer<br/>500K+ synthetic borrowers<br/>+ macro indicators]:::data
-    F[Feature Engine<br/>100+ features · WoE/IV 0.42<br/>KS validation p&lt;0.01]:::data
-    PD[PD Model<br/>Logistic + XGBoost · 10 grades]:::model
-    LGD[LGD Model<br/>Beta Reg · Two-Stage GBM]:::model
-    EAD[EAD Model<br/>Cox Reg · CCF Estimation]:::model
-    V[Validation Suite<br/>Hosmer-Lemeshow · PSI · Backtest<br/>ROC/CAP · Migration Matrices]:::val
-    R[Regulatory & Capital<br/>EL = PD × LGD × EAD<br/>IRB RWA · Stress · Economic Capital]:::reg
+    subgraph feat ["Feature Engine"]
+        f1["100+ Credit Features"]
+        f2["WoE / IV Analysis<br/>(IV: 0.42)"]
+        f3["KS Test Validation<br/>(p less than 0.01)"]
+    end
 
-    D --> F --> PD & LGD & EAD
-    PD --> V
-    LGD --> V
-    EAD --> V
-    V --> R
+    subgraph model ["Model Layer"]
+        m1["PD Model<br/>Logistic Reg · XGBoost · Risk Grades (10)"]
+        m2["LGD Model<br/>Beta Regression · Two-Stage GBM"]
+        m3["EAD Model<br/>Cox Regression · CCF Estimation"]
+    end
 
-    click PD href "src" "Model source"
-    click LGD href "src" "Model source"
-    click EAD href "src" "Model source"
+    data --> feat --> model
+    model --> val
+    model --> reg
+
+    subgraph val ["Validation Suite"]
+        v1["Hosmer-Lemeshow (chi2: 12.4)"]
+        v2["PSI Monitoring (0.08)"]
+        v3["Binomial Backtest"]
+        v4["Traffic Light Approach"]
+        v5["ROC / CAP Curves"]
+        v6["Migration Matrices"]
+    end
+
+    subgraph reg ["Regulatory and Capital"]
+        r1["Expected Loss Framework<br/>EL = PD x LGD x EAD<br/>$2.3B exposure processing"]
+        r2["IRB Advanced RWA<br/>Vasicek TTC / PIT Calibration<br/>Asset Corr: 0.15 to 0.24"]
+        r3["Stress Testing<br/>Unemployment +3pp · GDP -2%<br/>Property -20% · PD Migration +45%"]
+        r4["Economic Capital<br/>VaR (95%, 99.9%) · Expected Shortfall"]
+    end
 ```
 
 ### Pipeline Flow
 
 ```mermaid
 flowchart LR
-    A[Data Generation] --> B[Feature Engineering]
-    B --> C[PD Training]
-    C --> D[LGD Training]
-    B --> WOE[WoE/IV Analysis<br/>KS Validation]
-    C --> VAS[Vasicek Calibration<br/>Risk Grades]
-    D --> BETA[Beta Regression<br/>Downturn LGD]
-    A --> E[EAD Training]
-    E --> COX[Cox/CCF Survival]
-    E --> F[Model Validation]
-    F --> HL[H-L Test, PSI<br/>Backtest]
-    F --> G[Regulatory Capital]
-    G --> EL[EL, RWA, EC<br/>Stress Testing]
+    gen[Data Generation] --> feat["Feature Engineering<br/>WoE / IV Analysis<br/>KS Validation"]
+    feat --> pd["PD Training<br/>Vasicek Calibration<br/>Risk Grades"]
+    pd --> lgd["LGD Training<br/>Beta Regression<br/>Downturn LGD"]
+    lgd --> ead["EAD Training<br/>Cox / CCF Survival"]
+    ead --> valid["Model Validation<br/>H-L Test, PSI, Backtest"]
+    valid --> reg["Regulatory Capital<br/>EL, RWA, EC · Stress Testing"]
 ```
 
 ---
