@@ -28,76 +28,57 @@ Comprehensive credit risk quantification system implementing the **Basel III reg
 
 ## Architecture
 
-```
-+-----------------------------------------------------------------------------+
-|                    CREDIT RISK PD/LGD/EAD MODELING PLATFORM                 |
-|                         Basel III Regulatory Framework                       |
-+-----------------------------------------------------------------------------+
+```mermaid
+flowchart TD
+    subgraph data ["Data Layer"]
+        d1["Synthetic Data Gen<br/>(500K+)"]
+        d2["Borrower Profiles"]
+        d3["Macro Indicators"]
+    end
 
-+------------------+    +------------------+    +--------------------------+
-|   DATA LAYER     |    |  FEATURE ENGINE  |    |     MODEL LAYER          |
-|                  |    |                  |    |                          |
-| +--------------+ |    | +--------------+ |    | +----------------------+ |
-| |  Synthetic   |-+--->| |  100+ Credit | |    | |  PD Model            | |
-| |  Data Gen    | |    | |  Features    |-+--->| |  - Logistic Reg      | |
-| |  (500K+)     | |    | |              | |    | |  - XGBoost           | |
-| +--------------+ |    | +--------------+ |    | |  - Risk Grades (10)  | |
-|                  |    | +--------------+ |    | +----------------------+ |
-| +--------------+ |    | |  WoE / IV    | |    | +----------------------+ |
-| |  Borrower    | |    | |  Analysis    | |    | |  LGD Model           | |
-| |  Profiles    | |    | |  (IV: 0.42)  | |    | |  - Beta Regression   | |
-| +--------------+ |    | +--------------+ |    | |  - Two-Stage GBM     | |
-|                  |    | +--------------+ |    | +----------------------+ |
-| +--------------+ |    | |  KS Test     | |    | +----------------------+ |
-| |  Macro       | |    | |  Validation  | |    | |  EAD Model           | |
-| |  Indicators  | |    | |  (p<0.01)    | |    | |  - Cox Regression    | |
-| +--------------+ |    | +--------------+ |    | |  - CCF Estimation    | |
-+------------------+    +------------------+    | +----------------------+ |
-                                                +--------------------------+
-                                                            |
-                         +----------------------------------+
-                         |                                  |
-                         v                                  v
-+----------------------------------+   +-----------------------------------+
-|       VALIDATION SUITE           |   |     REGULATORY & CAPITAL          |
-|                                  |   |                                   |
-| +------------------------------+ |   | +-------------------------------+ |
-| |  Hosmer-Lemeshow (chi2: 12.4)| |   | |  Expected Loss Framework      | |
-| |  PSI Monitoring (0.08)       | |   | |  EL = PD x LGD x EAD         | |
-| |  Binomial Backtest           | |   | |  $2.3B exposure processing    | |
-| |  Traffic Light Approach      | |   | +-------------------------------+ |
-| |  ROC/CAP Curves              | |   | +-------------------------------+ |
-| |  Migration Matrices          | |   | |  IRB Advanced RWA             | |
-| +------------------------------+ |   | |  Vasicek TTC/PIT Calibration  | |
-+----------------------------------+   | |  Asset Corr: 0.15-0.24       | |
-                                       | +-------------------------------+ |
-                                       | +-------------------------------+ |
-                                       | |  Stress Testing                | |
-                                       | |  - Unemployment: +3pp         | |
-                                       | |  - GDP: -2%                   | |
-                                       | |  - Property: -20%             | |
-                                       | |  - PD Migration: +45%         | |
-                                       | +-------------------------------+ |
-                                       | +-------------------------------+ |
-                                       | |  Economic Capital              | |
-                                       | |  VaR (95%, 99.9%)             | |
-                                       | |  Expected Shortfall            | |
-                                       | +-------------------------------+ |
-                                       +-----------------------------------+
+    subgraph feat ["Feature Engine"]
+        f1["100+ Credit Features"]
+        f2["WoE / IV Analysis<br/>(IV: 0.42)"]
+        f3["KS Test Validation<br/>(p less than 0.01)"]
+    end
+
+    subgraph model ["Model Layer"]
+        m1["PD Model<br/>Logistic Reg · XGBoost · Risk Grades (10)"]
+        m2["LGD Model<br/>Beta Regression · Two-Stage GBM"]
+        m3["EAD Model<br/>Cox Regression · CCF Estimation"]
+    end
+
+    data --> feat --> model
+    model --> val
+    model --> reg
+
+    subgraph val ["Validation Suite"]
+        v1["Hosmer-Lemeshow (chi2: 12.4)"]
+        v2["PSI Monitoring (0.08)"]
+        v3["Binomial Backtest"]
+        v4["Traffic Light Approach"]
+        v5["ROC / CAP Curves"]
+        v6["Migration Matrices"]
+    end
+
+    subgraph reg ["Regulatory and Capital"]
+        r1["Expected Loss Framework<br/>EL = PD x LGD x EAD<br/>$2.3B exposure processing"]
+        r2["IRB Advanced RWA<br/>Vasicek TTC / PIT Calibration<br/>Asset Corr: 0.15 to 0.24"]
+        r3["Stress Testing<br/>Unemployment +3pp · GDP -2%<br/>Property -20% · PD Migration +45%"]
+        r4["Economic Capital<br/>VaR (95%, 99.9%) · Expected Shortfall"]
+    end
 ```
 
 ### Pipeline Flow
 
-```
-Data Generation --> Feature Engineering --> PD Training --> LGD Training
-      |                     |                    |               |
-      |              WoE/IV Analysis       Vasicek Cal.    Beta Reg.
-      |              KS Validation         Risk Grades     Downturn LGD
-      |                                                         |
-      +---> EAD Training --> Model Validation --> Regulatory Capital
-               |                  |                      |
-           Cox/CCF          H-L Test, PSI         EL, RWA, EC
-           Survival         Backtest              Stress Testing
+```mermaid
+flowchart LR
+    gen[Data Generation] --> feat["Feature Engineering<br/>WoE / IV Analysis<br/>KS Validation"]
+    feat --> pd["PD Training<br/>Vasicek Calibration<br/>Risk Grades"]
+    pd --> lgd["LGD Training<br/>Beta Regression<br/>Downturn LGD"]
+    lgd --> ead["EAD Training<br/>Cox / CCF Survival"]
+    ead --> valid["Model Validation<br/>H-L Test, PSI, Backtest"]
+    valid --> reg["Regulatory Capital<br/>EL, RWA, EC · Stress Testing"]
 ```
 
 ---
